@@ -31,11 +31,23 @@ jobs:
           java-version: '8'
           cache: maven
 
+      # Maven Central sometimes answers GitHub runners with HTTP 429 or 404,
+      # so retry, then fall back to the Apache archive.
       - name: Set up Maven ${{ matrix.maven }}
+        env:
+          MVN: ${{ matrix.maven }}
         run: |
-          url="https://repo1.maven.org/maven2/org/apache/maven/apache-maven/${{ matrix.maven }}/apache-maven-${{ matrix.maven }}-bin.tar.gz"
-          curl -fsSL "$url" | tar xz -C "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/apache-maven-${{ matrix.maven }}/bin" >> "$GITHUB_PATH"
+          file="apache-maven-$MVN-bin.tar.gz"
+          for url in \
+            "https://repo1.maven.org/maven2/org/apache/maven/apache-maven/$MVN/$file" \
+            "https://archive.apache.org/dist/maven/maven-3/$MVN/binaries/$file"; do
+            if curl -fsSL --retry 3 --retry-delay 10 -o "$RUNNER_TEMP/$file" "$url"; then
+              break
+            fi
+            rm -f "$RUNNER_TEMP/$file"
+          done
+          tar xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-$MVN/bin" >> "$GITHUB_PATH"
 
       # Compiles the plugin, then builds each project in src/it with it and
       # checks the generated code (maven-invoker-plugin).
