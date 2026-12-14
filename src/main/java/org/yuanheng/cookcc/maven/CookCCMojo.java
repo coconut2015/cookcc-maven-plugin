@@ -95,6 +95,12 @@ public class CookCCMojo extends AbstractMojo
 		config.setTargetVersion (target);
 		// disable warining of bootstrap class path not set in conjunction with -source
 		config.addCompilerCustomArgument ("-Xlint:-options", null);
+		// When a type is found both in the source path and in the class output
+		// directory, read the source.  CookCC copies the file header and class
+		// javadoc from the source of the generated parent class.  javac's default,
+		// -Xprefer:newer, picks the class file after any earlier build, which loses
+		// both headers unless "mvn clean" was run first.
+		config.addCompilerCustomArgument ("-Xprefer:source", null);
 		// set the working directory
 		config.setWorkingDirectory (new File (classDir));
 
