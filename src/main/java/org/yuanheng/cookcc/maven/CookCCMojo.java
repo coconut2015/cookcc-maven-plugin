@@ -89,6 +89,8 @@ public class CookCCMojo extends AbstractMojo
 
 		// javac -d option
 		config.setOutputLocation (classDir);
+		// recent plexus-compiler versions fail with a NullPointerException without it
+		config.setBuildDirectory (new File (m_project.getBuild ().getDirectory ()));
 		// source version
 		config.setSourceVersion (source);
 		// target version
