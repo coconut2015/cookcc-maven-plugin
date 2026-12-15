@@ -57,6 +57,8 @@ class JavacTask implements Task
 					config.addCompilerCustomArgument ("-A" + option.opt + "=" + option.arg, null);
 			}
 			HashSet<File> set = new HashSet<File> ();
+			// use the platform's separator in the path that javac and the log see
+			m_src = m_src.replace ('/', File.separatorChar);
 			log.info ("CookCC is processing " + m_src);
 			set.add (new File (m_src));
 			config.setSourceFiles (set);
