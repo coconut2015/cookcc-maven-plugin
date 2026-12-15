@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2018 Heng Yuan
+ * Copyright (c) 2017-2026 Heng Yuan
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -57,7 +57,8 @@ class JavacTask implements Task
 					config.addCompilerCustomArgument ("-A" + option.opt + "=" + option.arg, null);
 			}
 			HashSet<File> set = new HashSet<File> ();
-			m_src.replace ('/', File.separatorChar);
+			// use the platform's separator in the path that javac and the log see
+			m_src = m_src.replace ('/', File.separatorChar);
 			log.info ("CookCC is processing " + m_src);
 			set.add (new File (m_src));
 			config.setSourceFiles (set);

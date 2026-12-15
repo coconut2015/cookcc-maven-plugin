@@ -79,13 +79,22 @@ class TaskFactory
 
 		if (!isJava)
 		{
-			// deal with java specific options here
+			// public, abstract and extend are options of the Java code generator for grammar files
+			// such as .xcc.  For an annotation grammar (.java) the annotation processor makes the
+			// generated class abstract, and public when the annotated class is, so these attributes
+			// are not passed; an <option name="-extend"> still is.
 			if (getBoolean (taskXml, "public"))
+			{
 				options.add (new Option ("public", null));
+			}
 			if (getBoolean (taskXml, "abstract"))
+			{
 				options.add (new Option ("abstract", null));
+			}
 			if ((str = taskXml.getAttribute ("extend")) != null)
+			{
 				options.add (new Option ("extend", str));
+			}
 		}
 
 		if (taskXml.getChildCount () > 0)
