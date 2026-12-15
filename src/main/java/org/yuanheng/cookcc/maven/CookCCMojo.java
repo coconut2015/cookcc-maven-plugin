@@ -17,8 +17,11 @@ package org.yuanheng.cookcc.maven;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 import org.apache.maven.artifact.Artifact;
+import org.apache.maven.artifact.DependencyResolutionRequiredException;
 import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
@@ -38,8 +41,9 @@ import org.codehaus.plexus.configuration.PlexusConfiguration;
 /**
  * @author	Heng Yuan
  */
-// The CookCC jar comes from the project's dependencies, so Maven must resolve
-// them (compile scope includes provided) before the goal runs.
+// The CookCC jar and the classes that annotated grammars import come from the
+// project's dependencies, so Maven must resolve them (compile scope includes
+// provided) before the goal runs.
 @Mojo (name = "run", requiresDependencyResolution = ResolutionScope.COMPILE)
 public class CookCCMojo extends AbstractMojo
 {
@@ -102,10 +106,25 @@ public class CookCCMojo extends AbstractMojo
 		config.setProc ("only");
 		// set the annotation process to CookCC
 		config.setAnnotationProcessors (new String[]{ PROCESSOR });
-		// add the CookCC Jar to the class path.
-		config.addClasspathEntry (cookccPath);
-		// add the class output directory to the class path as well.
-		config.addClasspathEntry (classDir);
+		// The class path: the CookCC jar, the class output directory and the
+		// project's compile class path, so that an annotated grammar can import
+		// classes from the project's dependencies.  javac reports unresolved
+		// imports even with -proc:only, which fails the task.
+		Set<String> classpath = new LinkedHashSet<String> ();
+		classpath.add (cookccPath);
+		classpath.add (classDir);
+		try
+		{
+			classpath.addAll (m_project.getCompileClasspathElements ());
+		}
+		catch (DependencyResolutionRequiredException ex)
+		{
+			throw new MojoExecutionException ("Unable to get the compile class path.", ex);
+		}
+		for (String entry : classpath)
+		{
+			config.addClasspathEntry (entry);
+		}
 		// also add source directories
 		String src = getJavaSrcDir ();
 		config.addSourceLocation (src);
