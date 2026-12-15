@@ -17,7 +17,6 @@ package org.yuanheng.cookcc.maven;
 
 import java.io.File;
 import java.io.IOException;
-import java.util.List;
 
 import org.apache.maven.artifact.Artifact;
 import org.apache.maven.execution.MavenSession;
@@ -54,12 +53,6 @@ public class CookCCMojo extends AbstractMojo
 	private String compilerId;
 	@Parameter (property = "maven.compiler.compilerVersion")
 	private String compilerVersion;
-
-	/**
-	 * The source directories containing the sources to be compiled.
-	 */
-	@Parameter (defaultValue = "${project.compileSourceRoots}", readonly = true, required = true)
-	private List<String> compileSourceRoots;
 
 	@Parameter (defaultValue = "${session}", readonly = true, required = true)
 	private MavenSession session;
@@ -117,13 +110,10 @@ public class CookCCMojo extends AbstractMojo
 		config.addClasspathEntry (classDir);
 		// also add source directories
 		String src = getJavaSrcDir ();
-		if (src == null)
-		{
-			throw new MojoExecutionException ("Unable to locate Java source directory.");
-		}
 		config.addSourceLocation (src);
-		// set the CookCC output directory to be the java source directory.
-		config.addCompilerCustomArgument ("-Ad=" + compileSourceRoots.get (0), null);
+		// set the CookCC output directory to be the java source directory, the
+		// same directory that the .xcc tasks write to.
+		config.addCompilerCustomArgument ("-Ad=" + src, null);
 
 		// always forking
 		config.setFork (true);
@@ -131,17 +121,46 @@ public class CookCCMojo extends AbstractMojo
 		return config;
 	}
 
-	public String getJavaSrcDir ()
+	/**
+	 * Gets the directory that CookCC writes the generated Java files to: the
+	 * project's main source directory (${project.build.sourceDirectory}, by
+	 * default src/main/java).  Both the .xcc tasks and the annotation grammar
+	 * tasks use it, so all generated files end up in the same place, no matter
+	 * which other source roots (such as generated-sources ones) the project has.
+	 *
+	 * @return	the absolute path of the main source directory.
+	 * @throws	MojoExecutionException
+	 *			if the project has no source directory.
+	 */
+	public String getJavaSrcDir () throws MojoExecutionException
 	{
-		String suffix = File.separatorChar + "java";
-		for (String src : compileSourceRoots)
+		String src = m_project.getBuild ().getSourceDirectory ();
+		if (src == null)
 		{
-			if (src.endsWith (suffix))
-			{
-				return src;
-			}
+			throw new MojoExecutionException ("Unable to locate Java source directory.");
 		}
-		return null;
+		return resolve (src).getPath ();
+	}
+
+	/**
+	 * Resolves a path against the project's base directory, the directory of
+	 * its pom.xml, instead of the working directory of the JVM, which is
+	 * different in "mvn -f sub/pom.xml" and in reactor builds started from the
+	 * parent project.
+	 *
+	 * @param	path
+	 *			an absolute path, or a path relative to the project's base
+	 *			directory.
+	 * @return	the absolute file.
+	 */
+	File resolve (String path)
+	{
+		File file = new File (path);
+		if (!file.isAbsolute ())
+		{
+			file = new File (m_project.getBasedir (), path);
+		}
+		return file;
 	}
 
 	public void execute () throws MojoExecutionException, MojoFailureException
@@ -206,7 +225,7 @@ public class CookCCMojo extends AbstractMojo
 			{
 				continue;
 			}
-			Task t = TaskFactory.getTask (child);
+			Task t = TaskFactory.getTask (child, this);
 			t.execute (log, compiler, createBaseCompilerConfig (cookccPath), getJavaSrcDir (), cookccPath);
 		}
 
