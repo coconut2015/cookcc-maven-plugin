@@ -19,8 +19,7 @@ import java.io.File;
 import java.io.IOException;
 
 import org.apache.maven.artifact.Artifact;
-import org.apache.maven.execution.MavenSession;
-import org.apache.maven.model.Dependency;
+import org.apache.maven.artifact.versioning.ComparableVersion;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugin.MojoFailureException;
@@ -28,8 +27,8 @@ import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
+import org.apache.maven.plugins.annotations.ResolutionScope;
 import org.apache.maven.project.MavenProject;
-import org.apache.maven.repository.RepositorySystem;
 import org.codehaus.plexus.compiler.Compiler;
 import org.codehaus.plexus.compiler.CompilerConfiguration;
 import org.codehaus.plexus.compiler.manager.CompilerManager;
@@ -39,10 +38,15 @@ import org.codehaus.plexus.configuration.PlexusConfiguration;
 /**
  * @author	Heng Yuan
  */
-@Mojo (name = "run")
+// The CookCC jar comes from the project's dependencies, so Maven must resolve
+// them (compile scope includes provided) before the goal runs.
+@Mojo (name = "run", requiresDependencyResolution = ResolutionScope.COMPILE)
 public class CookCCMojo extends AbstractMojo
 {
 	public final static String PROCESSOR = "org.yuanheng.cookcc.input.ap.CookCCProcessor";
+
+	/** The oldest CookCC version that the plugin works with. */
+	private final static String MINIMUM_COOKCC_VERSION = "0.4.0";
 
 	/**
 	 * Plexus compiler manager.
@@ -53,12 +57,6 @@ public class CookCCMojo extends AbstractMojo
 	private String compilerId;
 	@Parameter (property = "maven.compiler.compilerVersion")
 	private String compilerVersion;
-
-	@Parameter (defaultValue = "${session}", readonly = true, required = true)
-	private MavenSession session;
-
-	@Component
-	private RepositorySystem repositorySystem;
 
 	@Parameter (property = "source", defaultValue = "1.8")
 	private String source;
@@ -176,25 +174,24 @@ public class CookCCMojo extends AbstractMojo
 			throw new MojoExecutionException ("no compiler found", ex);
 		}
 
-		// Check the dependencies and find CookCC being used.
-		Dependency cookccDependency = null;
-		for (Dependency dependency : m_project.getDependencies ())
+		// Find the CookCC jar among the resolved dependencies.
+		Artifact artifact = null;
+		for (Artifact a : m_project.getArtifacts ())
 		{
-			if (!("cookcc".equals (dependency.getArtifactId ()) && "org.yuanheng.cookcc".equals (dependency.getGroupId ())))
-				continue;
-			if ("0.3.3".equals (dependency.getVersion ()))
+			if ("cookcc".equals (a.getArtifactId ()) && "org.yuanheng.cookcc".equals (a.getGroupId ()))
 			{
-				throw new MojoExecutionException ("CookCC version needs to be 0.4.0 and later.");
+				artifact = a;
+				break;
 			}
-			cookccDependency = dependency;
-			break;
 		}
-		if (cookccDependency == null)
+		if (artifact == null)
 		{
 			throw new MojoExecutionException ("No cookcc dependency found.");
 		}
-		Artifact artifact = repositorySystem.createDependencyArtifact (cookccDependency);
-		session.getLocalRepository ().find (artifact);
+		if (new ComparableVersion (artifact.getBaseVersion ()).compareTo (new ComparableVersion (MINIMUM_COOKCC_VERSION)) < 0)
+		{
+			throw new MojoExecutionException ("CookCC version " + artifact.getBaseVersion () + " is too old.  The plugin needs CookCC " + MINIMUM_COOKCC_VERSION + " or later.");
+		}
 		File cookccJar = artifact.getFile ();
 		String cookccPath = null;
 		if (cookccJar != null && cookccJar.isFile ())
