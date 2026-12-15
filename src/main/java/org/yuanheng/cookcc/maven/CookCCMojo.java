@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2018 Heng Yuan
+ * Copyright (c) 2017-2026 Heng Yuan
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,6 +24,7 @@ import org.apache.maven.execution.MavenSession;
 import org.apache.maven.model.Dependency;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.plugins.annotations.Component;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -143,7 +144,7 @@ public class CookCCMojo extends AbstractMojo
 		return null;
 	}
 
-	public void execute () throws MojoExecutionException
+	public void execute () throws MojoExecutionException, MojoFailureException
 	{
 		// Get the compiler
 		Compiler compiler;
