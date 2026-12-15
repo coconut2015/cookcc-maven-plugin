@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2018 Heng Yuan
+ * Copyright (c) 2017-2026 Heng Yuan
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,13 +33,27 @@ class TaskFactory
 		return false;
 	}
 
-	public static Task getTask (PlexusConfiguration taskXml) throws MojoExecutionException
+	/**
+	 * Creates the task for a &lt;task&gt; element.
+	 *
+	 * @param	taskXml
+	 *			the &lt;task&gt; element.
+	 * @param	mojo
+	 *			the mojo, which resolves a relative src against the project's
+	 *			base directory.
+	 * @return	the task.
+	 * @throws	MojoExecutionException
+	 *			if the element is not valid.
+	 */
+	public static Task getTask (PlexusConfiguration taskXml, CookCCMojo mojo) throws MojoExecutionException
 	{
 		String src = taskXml.getAttribute ("src");
 		if (src == null)
 		{
 			throw new MojoExecutionException ("Missing src attribute.");
 		}
+		// a relative src is relative to the project, not to the directory mvn was started in
+		src = mojo.resolve (src).getPath ();
 
 		boolean isJava = src.endsWith (".java");
 

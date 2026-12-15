@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cookcc>
+	<lexer>
+		<rule>
+			<pattern>[a-z]+</pattern>
+			<action>return 1;</action>
+		</rule>
+		<rule>
+			<pattern>.|\n</pattern>
+			<action></action>
+		</rule>
+		<rule>
+			<pattern><![CDATA[<<EOF>>]]></pattern>
+			<action>return 0;</action>
+		</rule>
+	</lexer>
+</cookcc>
