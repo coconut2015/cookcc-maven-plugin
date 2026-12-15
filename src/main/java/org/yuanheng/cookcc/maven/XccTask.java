@@ -29,7 +29,6 @@ import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugin.logging.Log;
 import org.codehaus.plexus.compiler.Compiler;
 import org.codehaus.plexus.compiler.CompilerConfiguration;
-import org.codehaus.plexus.configuration.PlexusConfiguration;
 
 /**
  * This task run cookcc directly.  The most common use is to compile .xcc files.
@@ -189,70 +188,5 @@ class XccTask implements Task
 			throw new MojoFailureException ("CookCC failed on " + m_src + " (exit code " + exitCode +
 				"); see the error above.");
 		}
-	}
-
-	private static boolean getBoolean (PlexusConfiguration xml, String attr)
-	{
-		if ("true".equals (xml.getAttribute (attr)))
-			return true;
-		return false;
-	}
-
-	public static XccTask getTask (PlexusConfiguration taskXml) throws MojoExecutionException
-	{
-		String src = taskXml.getAttribute ("src");
-		if (src == null)
-		{
-			throw new MojoExecutionException ("Missing src attribute.");
-		}
-
-		String str;
-		ArrayList<Option> options = new ArrayList<Option> ();
-
-		if (getBoolean (taskXml, "debug"))
-			options.add (new Option ("-Adebug", null));
-
-		if (getBoolean (taskXml, "defaultReduce"))
-			options.add (new Option ("-Adefaultreduce", null));
-
-		if (getBoolean (taskXml, "lexerAnalysis"))
-			options.add (new Option ("-Alexeranalysis", null));
-
-		if (getBoolean (taskXml, "analysis"))
-			options.add (new Option ("-Aanalysis", null));
-
-		if ((str = taskXml.getAttribute ("lexerTable")) != null)
-			options.add (new Option ("-Alexertable", str));
-		if ((str = taskXml.getAttribute ("parserTable")) != null)
-			options.add (new Option ("-Aparsertable", str));
-
-		if (src.endsWith (".java"))
-		{
-			// deal with java specific options here
-			if (getBoolean (taskXml, "public"))
-				options.add (new Option ("-Apublic", null));
-			if (getBoolean (taskXml, "abstract"))
-				options.add (new Option ("-Aabstract", null));
-			if ((str = taskXml.getAttribute ("extend")) != null)
-				options.add (new Option ("-Aextend=" + str, null));
-		}
-
-		if (taskXml.getChildCount () > 0)
-		{
-			for (PlexusConfiguration optionXml : taskXml.getChildren ())
-			{
-				if (!"option".equals (optionXml.getName ()))
-					throw new MojoExecutionException ("Unknown tag: " + optionXml.getName ());
-				String name = optionXml.getAttribute ("name");
-				if (name == null)
-					throw new MojoExecutionException ("<option> tag missing name attribute.");
-				if (!name.startsWith ("-"))
-					throw new MojoExecutionException ("Invalid option: " + name);
-				String value = optionXml.getAttribute ("value");
-				options.add (new Option ("-A" + name.substring (1) + "=" + value, null));
-			}
-		}
-
-		return new XccTask (src, options.toArray (new Option[options.size ()]));
 	}
 }
