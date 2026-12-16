@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cookcc>
+	<tokens>NUM PLUS</tokens>
+	<lexer>
+		<rule>
+			<pattern>[0-9]+</pattern>
+			<action>return NUM;</action>
+		</rule>
+		<rule>
+			<pattern>"+"</pattern>
+			<action>return PLUS;</action>
+		</rule>
+		<rule>
+			<pattern>.|\n</pattern>
+			<action></action>
+		</rule>
+		<rule>
+			<pattern><![CDATA[<<EOF>>]]></pattern>
+			<action>return 0;</action>
+		</rule>
+	</lexer>
+	<parser start="sum">
+		<grammar rule="sum">
+			<rhs>NUM</rhs>
+			<rhs>sum PLUS NUM</rhs>
+		</grammar>
+	</parser>
+</cookcc>

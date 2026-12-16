@@ -52,6 +52,9 @@ public class CookCCMojo extends AbstractMojo
 	/** The oldest CookCC version that the plugin works with. */
 	private final static String MINIMUM_COOKCC_VERSION = "0.4.0";
 
+	/** The Java level for annotation grammars when neither the plugin nor the project sets one. */
+	private final static String DEFAULT_JAVA_LEVEL = "1.8";
+
 	/**
 	 * Plexus compiler manager.
 	 */
@@ -62,11 +65,28 @@ public class CookCCMojo extends AbstractMojo
 	@Parameter (property = "maven.compiler.compilerVersion")
 	private String compilerVersion;
 
-	@Parameter (property = "source", defaultValue = "1.8")
+	/**
+	 * The Java source level for annotation grammars.  Without it, the
+	 * project's maven.compiler.release, then maven.compiler.source, then 1.8.
+	 */
+	@Parameter (property = "source")
 	private String source;
 
-	@Parameter (property = "target", defaultValue = "1.8")
+	/**
+	 * The Java target level for annotation grammars.  Without it, the
+	 * project's maven.compiler.release, then maven.compiler.target, then 1.8.
+	 */
+	@Parameter (property = "target")
 	private String target;
+
+	@Parameter (defaultValue = "${maven.compiler.release}", readonly = true)
+	private String compilerRelease;
+
+	@Parameter (defaultValue = "${maven.compiler.source}", readonly = true)
+	private String compilerSource;
+
+	@Parameter (defaultValue = "${maven.compiler.target}", readonly = true)
+	private String compilerTarget;
 
 	@Parameter (property = "verbose")
 	private boolean verbose;
@@ -87,10 +107,9 @@ public class CookCCMojo extends AbstractMojo
 		config.setOutputLocation (classDir);
 		// recent plexus-compiler versions fail with a NullPointerException without it
 		config.setBuildDirectory (new File (m_project.getBuild ().getDirectory ()));
-		// source version
-		config.setSourceVersion (source);
-		// target version
-		config.setTargetVersion (target);
+		// source and target versions: the same as the project's, unless set for the plugin
+		config.setSourceVersion (getJavaLevel (source, compilerSource));
+		config.setTargetVersion (getJavaLevel (target, compilerTarget));
 		// disable warining of bootstrap class path not set in conjunction with -source
 		config.addCompilerCustomArgument ("-Xlint:-options", null);
 		// When a type is found both in the source path and in the class output
@@ -99,8 +118,15 @@ public class CookCCMojo extends AbstractMojo
 		// -Xprefer:newer, picks the class file after any earlier build, which loses
 		// both headers unless "mvn clean" was run first.
 		config.addCompilerCustomArgument ("-Xprefer:source", null);
-		// set the working directory
-		config.setWorkingDirectory (new File (classDir));
+		// Run javac in the build directory, where CookCC writes its analysis
+		// files.  They used to land in the class output directory, and so in
+		// the jar.
+		File buildDir = new File (m_project.getBuild ().getDirectory ());
+		if (!buildDir.isDirectory () && !buildDir.mkdirs ())
+		{
+			throw new MojoExecutionException ("Unable to create " + buildDir);
+		}
+		config.setWorkingDirectory (buildDir);
 
 		// annotation processing only
 		config.setProc ("only");
@@ -136,6 +162,37 @@ public class CookCCMojo extends AbstractMojo
 		config.setFork (true);
 		config.setVerbose (verbose);
 		return config;
+	}
+
+	/**
+	 * Gets the Java source or target level for annotation grammars.
+	 *
+	 * @param   value           the level set for the plugin, or null.
+	 * @param   projectValue    the project's maven.compiler.source or
+	 *                          maven.compiler.target, or null.
+	 * @return  the level: the plugin's, else the project's
+	 *          maven.compiler.release, else projectValue, else 1.8.
+	 */
+	String getJavaLevel (String value, String projectValue)
+	{
+		if (isSet (value))
+		{
+			return value;
+		}
+		if (isSet (compilerRelease))
+		{
+			return compilerRelease;
+		}
+		if (isSet (projectValue))
+		{
+			return projectValue;
+		}
+		return DEFAULT_JAVA_LEVEL;
+	}
+
+	private static boolean isSet (String value)
+	{
+		return value != null && value.trim ().length () > 0;
 	}
 
 	/**

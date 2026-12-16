@@ -68,15 +68,8 @@ class XccTask implements Task
 		arguments.add ("-d");
 		arguments.add (javaSrcDir);
 
-		arguments.add (m_src);
-		String[] args = arguments.toArray (new String[arguments.size ()]);
-
-		String msg = "java -jar " + cookccPath;
-		for (String arg : arguments)
-		{
-			msg += " " + arg;
-		}
-		log.debug (msg);
+		// the build directory, where the analysis files go
+		File buildDir = config.getWorkingDirectory ();
 
 		// Load the jar
 		File cookccJar = new File (cookccPath);
@@ -89,6 +82,18 @@ class XccTask implements Task
 		{
 			cl = new URLClassLoader (new URL[]{ cookccJar.toURI ().toURL () });
 			Class<?> c = cl.loadClass ("org.yuanheng.cookcc.Main");
+			// CookCC runs in Maven's JVM, whose working directory can be anywhere, so name the
+			// directory of the analysis files if this CookCC version has the option for it
+			String analysisDirOption = getAnalysisDirOption (c);
+			if (analysisDirOption != null && buildDir != null)
+			{
+				arguments.add (0, buildDir.getPath ());
+				arguments.add (0, analysisDirOption);
+			}
+			arguments.add (m_src);
+			String[] args = arguments.toArray (new String[arguments.size ()]);
+			logCommand (log, cookccPath, arguments);
+
 			Method run;
 			try
 			{
@@ -136,7 +141,35 @@ class XccTask implements Task
 		// CookCC before 1.0 only has main (), which calls System.exit () on an error and would end
 		// Maven's JVM with it, so run it in a JVM of its own
 		log.debug ("CookCC has no Main.run (); running it in a separate JVM.");
-		runInSeparateJvm (cookccPath, arguments);
+		runInSeparateJvm (cookccPath, arguments, buildDir);
+	}
+
+	private static void logCommand (Log log, String cookccPath, List<String> arguments)
+	{
+		String msg = "java -jar " + cookccPath;
+		for (String arg : arguments)
+		{
+			msg += " " + arg;
+		}
+		log.debug (msg);
+	}
+
+	/**
+	 * Gets the option that sets the directory of the analysis files.
+	 *
+	 * @param   main    CookCC's Main class.
+	 * @return  the option, or null if this CookCC version doesn't have it.
+	 */
+	private static String getAnalysisDirOption (Class<?> main)
+	{
+		try
+		{
+			return (String)main.getField ("OPTION_ANALYSIS_DIR").get (null);
+		}
+		catch (Exception ex)
+		{
+			return null;
+		}
 	}
 
 	/**
@@ -147,12 +180,15 @@ class XccTask implements Task
 	 *			the CookCC jar.
 	 * @param	arguments
 	 *			the command line arguments.
+	 * @param	workingDir
+	 *			the working directory, where CookCC writes the analysis files,
+	 *			or null for the current one.
 	 * @throws	MojoExecutionException
 	 *			if the JVM cannot be started.
 	 * @throws	MojoFailureException
 	 *			if CookCC exits with an error.
 	 */
-	private void runInSeparateJvm (String cookccPath, List<String> arguments)
+	private void runInSeparateJvm (String cookccPath, List<String> arguments, File workingDir)
 		throws MojoExecutionException, MojoFailureException
 	{
 		String java = System.getProperty ("java.home") + File.separator + "bin" + File.separator +
@@ -171,7 +207,7 @@ class XccTask implements Task
 		int exitCode;
 		try
 		{
-			Process process = new ProcessBuilder (command).inheritIO ().start ();
+			Process process = new ProcessBuilder (command).directory (workingDir).inheritIO ().start ();
 			exitCode = process.waitFor ();
 		}
 		catch (IOException ex)
