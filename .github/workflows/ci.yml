@@ -1,5 +1,6 @@
 # Builds the plugin and runs the integration tests in src/it on JDK 8, with
-# the oldest Maven the plugin supports (3.6.3) and the latest Maven 3.10.
+# the oldest Maven the plugin supports (3.6.3) and the latest Maven 3.10, and
+# on JDK 17 for the tests that need a newer JDK.
 name: CI
 
 on:
@@ -14,21 +15,25 @@ permissions:
 
 jobs:
   build:
-    name: Build and test (JDK 8, Maven ${{ matrix.maven }})
+    name: Build and test (JDK ${{ matrix.java }}, Maven ${{ matrix.maven }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
+        java: ['8']
         maven: ['3.6.3', '3.10.3']
+        include:
+          - java: '17'
+            maven: '3.10.3'
     steps:
       - name: Check out
         uses: actions/checkout@v7
 
-      - name: Set up JDK 8
+      - name: Set up JDK ${{ matrix.java }}
         uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: '8'
+          java-version: '${{ matrix.java }}'
           cache: maven
 
       # Maven Central sometimes answers GitHub runners with HTTP 429 or 404,
@@ -58,5 +63,5 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: it-logs-maven-${{ matrix.maven }}
+          name: it-logs-jdk-${{ matrix.java }}-maven-${{ matrix.maven }}
           path: target/it/*/build.log
