@@ -164,9 +164,20 @@ public class CookCCMojo extends AbstractMojo
 		{
 			config.addClasspathEntry (entry);
 		}
-		// also add source directories
+		// Also add the source directories: the main one first, then the ones that
+		// other plugins added before, such as for generated sources.  A grammar can
+		// import classes from any of them.
 		String src = getJavaSrcDir ();
-		config.addSourceLocation (src);
+		Set<String> sourceDirs = new LinkedHashSet<String> ();
+		sourceDirs.add (src);
+		for (String root : m_project.getCompileSourceRoots ())
+		{
+			sourceDirs.add (resolve (root).getPath ());
+		}
+		for (String sourceDir : sourceDirs)
+		{
+			config.addSourceLocation (sourceDir);
+		}
 		// set the CookCC output directory to be the java source directory, the
 		// same directory that the .xcc tasks write to.
 		config.addCompilerCustomArgument ("-Ad=" + src, null);
