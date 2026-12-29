@@ -17,6 +17,7 @@ package org.yuanheng.cookcc.maven;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
@@ -182,10 +183,45 @@ public class CookCCMojo extends AbstractMojo
 		// same directory that the .xcc tasks write to.
 		config.addCompilerCustomArgument ("-Ad=" + src, null);
 
+		if (hasModuleInfo (config))
+		{
+			// javac takes the grammar as a part of the project's module if it finds
+			// module-info in the source path or in the output directory, and then
+			// looks for the required modules in the module path, not in the class
+			// path.  Only the annotation processor runs here, so leave the module
+			// out: source files are found in the class path too.
+			for (String location : config.getSourceLocations ())
+			{
+				config.addClasspathEntry (location);
+			}
+			config.setSourceLocations (new ArrayList<String> ());
+			// nothing is written there with -proc:only
+			config.setOutputLocation (buildDir.getPath ());
+		}
+
 		// always forking
 		config.setFork (true);
 		config.setVerbose (verbose);
 		return config;
+	}
+
+	/**
+	 * Checks if the project is a Java module.
+	 *
+	 * @param   config
+	 *          the compiler configuration with the source directories.
+	 * @return  true if one of the source directories has a module-info.java.
+	 */
+	private static boolean hasModuleInfo (CompilerConfiguration config)
+	{
+		for (String location : config.getSourceLocations ())
+		{
+			if (new File (location, "module-info.java").isFile ())
+			{
+				return true;
+			}
+		}
+		return false;
 	}
 
 	/**
