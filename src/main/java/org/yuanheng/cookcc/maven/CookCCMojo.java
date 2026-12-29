@@ -79,6 +79,13 @@ public class CookCCMojo extends AbstractMojo
 	@Parameter (property = "target")
 	private String target;
 
+	/**
+	 * The encoding of annotation grammars.  Without it, the project's
+	 * project.build.sourceEncoding, then the platform's default encoding.
+	 */
+	@Parameter (property = "encoding", defaultValue = "${project.build.sourceEncoding}")
+	private String encoding;
+
 	@Parameter (defaultValue = "${maven.compiler.release}", readonly = true)
 	private String compilerRelease;
 
@@ -110,6 +117,12 @@ public class CookCCMojo extends AbstractMojo
 		// source and target versions: the same as the project's, unless set for the plugin
 		config.setSourceVersion (getJavaLevel (source, compilerSource));
 		config.setTargetVersion (getJavaLevel (target, compilerTarget));
+		// javac -encoding option.  A wrong encoding is not an error for javac: the
+		// lexer would just not match the characters of the patterns.
+		if (isSet (encoding))
+		{
+			config.setSourceEncoding (encoding);
+		}
 		// disable warining of bootstrap class path not set in conjunction with -source
 		config.addCompilerCustomArgument ("-Xlint:-options", null);
 		// When a type is found both in the source path and in the class output
