@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<cookcc>
+	<tokens>WORD</tokens>
+	<lexer>
+		<rule>
+			<pattern>[a-z]+</pattern>
+			<action>return WORD;</action>
+		</rule>
+		<rule>
+			<pattern>[ \t\r\n]+</pattern>
+		</rule>
+		<rule>
+			<pattern><![CDATA[<<EOF>>]]></pattern>
+			<action>return 0;</action>
+		</rule>
+	</lexer>
+	<parser start="words">
+		<grammar rule="words">
+			<rhs>WORD</rhs>
+			<rhs>words WORD</rhs>
+		</grammar>
+	</parser>
+</cookcc>
