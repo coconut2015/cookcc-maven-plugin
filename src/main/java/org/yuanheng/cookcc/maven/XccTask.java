@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2017-2026 Heng Yuan
+ * Copyright (c) 2017-2027 Heng Yuan
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -56,8 +56,18 @@ class XccTask implements Task
 
 		// Build arguments
 		ArrayList<String> arguments = new ArrayList<String> ();
+		String lang = "java";
+		boolean hasDirectory = false;
 		for (Option option : m_options)
 		{
+			if ("lang".equals (option.opt))
+			{
+				lang = option.arg;
+			}
+			else if ("d".equals (option.opt))
+			{
+				hasDirectory = true;
+			}
 			arguments.add ("-" + option.opt);
 			if (option.arg != null)
 			{
@@ -65,8 +75,12 @@ class XccTask implements Task
 			}
 		}
 
-		arguments.add ("-d");
-		arguments.add (javaSrcDir);
+		// -d is an option of the Java output only, and the last one wins
+		if ("java".equals (lang) && !hasDirectory)
+		{
+			arguments.add ("-d");
+			arguments.add (javaSrcDir);
+		}
 
 		// the build directory, where the analysis files go
 		File buildDir = config.getWorkingDirectory ();
